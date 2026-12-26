@@ -22,10 +22,10 @@ const isOwner = () => !currentUser().inactive && currentUser().role === 'Adminis
 
 let revision=0, saving=false;
 async function save() {
- if(saving) { alert('Espera a que termine el guardado.'); return; }
+ if(saving) { notify('Espera a que termine el guardado.'); return; }
  migrateFolios(); saving=true; document.body.style.pointerEvents='none';
  try { const {users,...payload}=db; const {data,error}=await sb.rpc('hse_save',{payload,expected:revision}); if(error) throw error; revision=data; }
- catch(e){ alert('No se guardó: '+e.message+'. Se recargará la información del servidor.'); await loadState(); }
+ catch(e){ notify('No se guardó: '+e.message+'. Se recargará la información del servidor.'); await loadState(); }
  finally {saving=false;document.body.style.pointerEvents='';render();}
 }
 
@@ -50,7 +50,7 @@ function changeValidation(id, value) {
     if (a.end && !confirm('¿Reabrir esta acción cerrada?')) return;
     closeModal();
     openModal(`<h2>${value === 'partial' ? 'Validar cierre parcial' : 'Confirmar pendiente'}</h2><form><p>${esc(a.plan)}</p>${value === 'partial' ? '<p>Confirma que revisaste y aprobaste la evidencia parcial disponible en la carpeta compartida.</p>' : '<p>La acción seguirá abierta y conservará su fecha compromiso.</p>'}${text('reason',value === 'partial' ? 'Avance y trabajo pendiente' : 'Motivo o comentario', '', value === 'partial' || !!a.end)}${field('evidence','Referencia de evidencia','', 'text',false)}${buttons('Confirmar')}</form>`, d => {
-        if ((value === 'partial' || a.end) && !d.reason.trim()) return alert('Indica el motivo o avance.');
+        if ((value === 'partial' || a.end) && !d.reason.trim()) return notify('Indica el motivo o avance.');
         recordHistory(a,'Validación de avance',[{label:'Validación',before:a.end?'Cierre':a.validation||'Pendiente',after:value==='partial'?'Cierre parcial':'Pendiente'},{label:'Fecha término',before:a.end,after:''},{label:'Referencia',before:a.evidence,after:d.evidence}],d.reason);
         a.validation=value;
         a.end='';
@@ -94,16 +94,16 @@ function currentUser(){return db.users?.find(u=>u.id===currentUserId)||{inactive
 function canManageUser(u){return admin()&&u&&u.id!==currentUserId&&u.role!=='Administrador'&&(isOwner()||u.role==='Visualizador');}
 function password(){const a=crypto.getRandomValues(new Uint8Array(16));return 'Hs!7'+Array.from(a,x=>'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[x%57]||'K').join('');}
 function generic(n){return n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'.').replace(/^\.|\.$/g,'')+'@masterplan-hse.example';}
-async function manage(body){const {data,error}=await sb.functions.invoke('hse-users',{body});if(error||data?.error)throw new Error(data?.error||error.message);return data;}
+async function manage(body){const {data,error}=await sb.functions.invoke('hse-users',{body});if(error||data?.error){let detail=data?.error; if(!detail&&error?.context instanceof Response){try{detail=(await error.context.json()).error}catch{}} throw new Error(detail||error?.message||'La función no devolvió un resultado válido');}return data;}
 async function refreshUsers(){const {data,error}=await sb.from('hse_profiles').select('*');if(error)throw error;db.users=data.map(u=>({...u,initials:u.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),lastAccess:u.last_access}));}
-function credentials(name,email,pw){const value=`Máster Plan HS&E\nUsuario: ${name}\nCorreo: ${email}\nContraseña: ${pw}`;openModal(`<h2>Credenciales</h2><form><textarea readonly rows="5">${esc(value)}</textarea><button type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.value).catch(()=>alert('Selecciona y copia el texto manualmente'))">Copiar credenciales</button>${buttons('Cerrar')}</form>`,()=>closeModal());}
-function userForm(id=null){const u=db.users.find(x=>x.id===id);if(!admin()||(id&&!canManageUser(u)))return;const roles=isOwner()?['Visualizador','Gestor HSE']:['Visualizador'];openModal(`<h2>${u?'Editar usuario':'Nuevo usuario'}</h2><form>${field('name','Nombre',u?.name||'')}${field('email','Correo de acceso',u?.email||'','email')}${!u?'<button type="button" onclick="this.form.email.value=generic(this.form.name.value)">Generar correo</button>':''}${field('notification_email','Correo real de notificaciones',u?.notification_email||'','email',false)}${sel('role','Rol',roles,u?.role||'Visualizador')}${field('password',u?'Nueva contraseña (opcional)':'Contraseña',u?'':password(),'text',!u)}<button type="button" onclick="this.form.password.value=password()">Generar contraseña</button>${buttons()}</form>`,async(d,f)=>{if(f.dataset.busy)return;f.dataset.busy='1';try{await manage({...d,id,action:u?'edit':'create'});await refreshUsers();closeModal();render();if(d.password)credentials(d.name,d.email,d.password);}catch(e){alert(e.message);}finally{delete f.dataset.busy;}});}
-async function toggleUser(id){const u=db.users.find(x=>x.id===id);if(!canManageUser(u)||!confirm('¿Cambiar acceso de '+u.name+'?'))return;try{await manage({action:'toggle',id,inactive:!u.inactive});await refreshUsers();render();}catch(e){alert(e.message);}}
+function credentials(name,email,pw){const value=`Máster Plan HS&E\nUsuario: ${name}\nCorreo: ${email}\nContraseña: ${pw}`;openModal(`<h2>Credenciales</h2><form><textarea readonly rows="5">${esc(value)}</textarea><button type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.value).catch(()=>notify('Selecciona y copia el texto manualmente'))">Copiar credenciales</button>${buttons('Cerrar')}</form>`,()=>closeModal());}
+function userForm(id=null){const u=db.users.find(x=>x.id===id);if(!admin()||(id&&!canManageUser(u)))return;const roles=isOwner()?['Visualizador','Gestor HSE']:['Visualizador'];openModal(`<h2>${u?'Editar usuario':'Nuevo usuario'}</h2><form>${field('name','Nombre',u?.name||'')}${field('email','Correo de acceso',u?.email||'','email')}${!u?'<button type="button" onclick="this.form.email.value=generic(this.form.name.value)">Generar correo</button>':''}${field('notification_email','Correo real de notificaciones',u?.notification_email||'','email',false)}${sel('role','Rol',roles,u?.role||'Visualizador')}${field('password',u?'Nueva contraseña (opcional)':'Contraseña',u?'':password(),'text',!u)}<button type="button" onclick="this.form.password.value=password()">Generar contraseña</button>${buttons()}</form>`,async(d,f)=>{if(f.dataset.busy)return;if(d.password&&d.password.length<12)return notify('La contraseña debe tener al menos 12 caracteres. Usa Generar contraseña o escribe una más larga.');f.dataset.busy='1';try{await manage({...d,id,action:u?'edit':'create'});await refreshUsers();closeModal();render();if(d.password)credentials(d.name,d.email,d.password);}catch(e){notify('No se pudo '+(u?'actualizar':'crear')+' la cuenta de '+d.name+': '+e.message);}finally{delete f.dataset.busy;}});}
+async function toggleUser(id){const u=db.users.find(x=>x.id===id);if(!canManageUser(u)||!confirm('¿Cambiar acceso de '+u.name+'?'))return;try{await manage({action:'toggle',id,inactive:!u.inactive});await refreshUsers();render();}catch(e){notify(e.message);}}
 async function loadState(){const {data,error}=await sb.from('hse_state').select('*').eq('id',1).single();if(error)throw error;db={...structuredClone(seed),...data.payload};revision=data.revision;await refreshUsers();}
-async function start(){const {data:{session}}=await sb.auth.getSession();if(!session)return login();currentUserId=session.user.id;await refreshUsers();const u=currentUser();if(u.inactive){await sb.auth.signOut();return login();}await loadState();await sb.rpc('hse_touch');$('account-name').textContent=u.name;$('account-avatar').textContent=u.initials;$('account-role').textContent=u.role.replace('HSE','HS&E');document.querySelector('.workspace').hidden=false;document.querySelector('.global-hero').hidden=false;render();}
-function login(){document.querySelector('.workspace').hidden=true;document.querySelector('.global-hero').hidden=true;const m=$('modal');m.innerHTML=`<h2>Máster Plan HS&E</h2><form>${field('email','Correo de acceso','','email')}${field('password','Contraseña','','password')}<button class="primary">Ingresar</button></form>`;if(!m.open)m.showModal();m.oncancel=e=>e.preventDefault();m.querySelector('form').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const {error}=await sb.auth.signInWithPassword(d);if(error)return alert(error.message);m.close();start().catch(fatal);};}
+async function start(){document.body.classList.remove('login-screen');const {data:{session}}=await sb.auth.getSession();if(!session)return login();currentUserId=session.user.id;await refreshUsers();const u=currentUser();if(u.inactive){await sb.auth.signOut();return login();}await loadState();await sb.rpc('hse_touch');$('account-name').textContent=u.name;$('account-avatar').textContent=u.initials;$('account-role').textContent=u.role.replace('HSE','HS&E');document.querySelector('.workspace').hidden=false;document.querySelector('.global-hero').hidden=false;render();}
+function login(){document.body.classList.add('login-screen');document.querySelector('.workspace').hidden=true;document.querySelector('.global-hero').hidden=true;const m=$('modal');m.innerHTML=`<div class="login-brand">HS&E</div><p class="login-kicker">SEGURIDAD · SALUD · MEDIO AMBIENTE</p><h2>Máster Plan HS&E</h2><p class="login-sub">Control de compromisos y seguimiento de acciones</p><form>${field('email','Correo de acceso','','email')}${field('password','Contraseña','','password')}<button class="primary">Ingresar</button></form>`;if(!m.open)m.showModal();m.oncancel=e=>e.preventDefault();m.querySelector('form').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const {error}=await sb.auth.signInWithPassword(d);if(error)return notify('No se pudo iniciar sesión: '+error.message);m.close();start().catch(fatal);};}
 async function logout(){await sb.auth.signOut();location.reload();}
-function fatal(e){alert('Error de conexión: '+e.message);login();}
+function fatal(e){notify('Error de conexión: '+e.message);login();}
 function userRows() {
     return db.users.map(u=>`<tr><td><div class="user-identity"><span class="user-initials">${esc(u.initials)}</span><strong>${esc(u.name)}</strong></div></td><td>${esc(u.email||'Sin registrar')}<br><small>${esc(u.notification_email||'')}</small></td><td>${esc(u.role.replace('HSE','HS&E'))}</td><td><span class="pill ${u.inactive?'':'closed'}">${u.inactive?'Inactivo':'Activo'}</span></td><td>${u.lastAccess?esc(new Date(u.lastAccess).toLocaleString('es-MX')):'Sin acceso registrado'}</td><td><div class="row-tools">${canManageUser(u)?`<button onclick="userForm('${u.id}')">Editar</button><button onclick="toggleUser('${u.id}')">${u.inactive?'Reactivar':'Desactivar'}</button>`:'—'}</div></td></tr>`).join('');
 }
@@ -208,248 +208,11 @@ function migrateFolios() {
     }
 }
 
-function loadExamples() {
-    if (!admin() || !confirm('¿Cargar 12 hallazgos ficticios y 24 acciones? Se reemplazarán únicamente los ejercicios ficticios anteriores.')) return;
-    const person = seed.people[0];
-    const existing = db.people.find(p => p.name === person.name);
-    if (existing && (existing.inactive || existing.company !== person.company || existing.area !== person.area)) {
-        return alert('Activa a Octavio Alarcón en DHL / HSE antes de cargar los ejercicios.');
-    }
-    if (!existing) db.people.push({...person});
-    for (const [key, value] of [['companies',person.company],['areas',person.area]]) {
-        if (!db[key].includes(value)) db[key].push(value);
-    }
-    const dateOffset = days => {
-        const date = new Date(today() + 'T12:00:00Z');
-        date.setUTCDate(date.getUTCDate() + days);
-        return date.toISOString().slice(0,10);
-    };
-    const examples = [
-    [
-        "Incidente",
-        "Crítica",
-        "Caída simulada de material",
-        [
-            [
-                "Revisar estabilidad de tarimas",
-                -3,
-                false
-            ],
-            [
-                "Validar medidas de contención",
-                7,
-                false
-            ]
-        ]
-    ],
-    [
-        "Incidente",
-        "Mayor",
-        "Golpe simulado a rack",
-        [
-            [
-                "Inspeccionar estructura",
-                2,
-                false
-            ],
-            [
-                "Actualizar ruta de montacargas",
-                -1,
-                true
-            ]
-        ]
-    ],
-    [
-        "Incidente",
-        "Menor",
-        "Tropiezo simulado en pasillo",
-        [
-            [
-                "Retirar obstáculos",
-                -4,
-                true
-            ],
-            [
-                "Verificar orden del pasillo",
-                10,
-                false
-            ]
-        ]
-    ],
-    [
-        "Auditoría 9 Pasos",
-        "Mayor",
-        "Registro de inspección incompleto",
-        [
-            [
-                "Actualizar formato",
-                -3,
-                false
-            ],
-            [
-                "Verificar registros",
-                7,
-                false
-            ]
-        ]
-    ],
-    [
-        "Auditoría 9 Pasos",
-        "Menor",
-        "Capacitación sin registro",
-        [
-            [
-                "Completar evidencia",
-                2,
-                false
-            ],
-            [
-                "Revisar matriz de capacitación",
-                -1,
-                true
-            ]
-        ]
-    ],
-    [
-        "Auditoría 9 Pasos",
-        "Observación",
-        "Control visual desactualizado",
-        [
-            [
-                "Actualizar tablero",
-                -4,
-                true
-            ],
-            [
-                "Validar actualización",
-                10,
-                false
-            ]
-        ]
-    ],
-    [
-        "Recorrido GEMBA",
-        "Mayor",
-        "Señalización poco visible",
-        [
-            [
-                "Reubicar señalética",
-                -3,
-                false
-            ],
-            [
-                "Inspeccionar visibilidad",
-                7,
-                false
-            ]
-        ]
-    ],
-    [
-        "Recorrido GEMBA",
-        "Menor",
-        "Material fuera de ubicación",
-        [
-            [
-                "Ordenar zona",
-                2,
-                false
-            ],
-            [
-                "Verificar ubicación",
-                -1,
-                true
-            ]
-        ]
-    ],
-    [
-        "Recorrido GEMBA",
-        "Observación",
-        "Demarcación desgastada",
-        [
-            [
-                "Repintar líneas",
-                -4,
-                true
-            ],
-            [
-                "Validar demarcación",
-                10,
-                false
-            ]
-        ]
-    ],
-    [
-        "Análisis de Riesgo",
-        "Crítica",
-        "Riesgo de interacción peatón vehículo",
-        [
-            [
-                "Revisar segregación",
-                -3,
-                false
-            ],
-            [
-                "Validar controles",
-                7,
-                false
-            ]
-        ]
-    ],
-    [
-        "Análisis de Riesgo",
-        "Mayor",
-        "Riesgo ergonómico en manejo manual",
-        [
-            [
-                "Evaluar tarea",
-                2,
-                false
-            ],
-            [
-                "Definir ayudas mecánicas",
-                -1,
-                true
-            ]
-        ]
-    ],
-    [
-        "Análisis de Riesgo",
-        "Menor",
-        "Riesgo de tropiezo por cableado",
-        [
-            [
-                "Reubicar cableado",
-                -4,
-                true
-            ],
-            [
-                "Verificar ruta segura",
-                10,
-                false
-            ]
-        ]
-    ]
-];
-    const oldDemoIds = new Set(db.events.filter(e => e.demo).map(e => e.id));
-    db.actions = db.actions.filter(a => !oldDemoIds.has(a.event));
-    db.events = db.events.filter(e => !oldDemoIds.has(e.id));
-    for (const [process, critical, description, actions] of examples) {
-        if (!db.processes.includes(process)) db.processes.push(process);
-        const id = 'HSE-' + String(++db.eseq).padStart(5,'0');
-        db.events.push({id,process,critical,description:'[FICTICIO] ' + description,date:dateOffset(-7),demo:true});
-        for (const [plan, offset, closed] of actions) {
-            const due = dateOffset(offset);
-            db.actions.push({id:'AC-'+String(++db.seq).padStart(5,'0'),event:id,plan,company:person.company,area:person.area,person:person.name,start:dateOffset(-7),due,original:due,end:closed?dateOffset(-2):'',comments:'Ejercicio ficticio; no corresponde a un evento real.',history:[],evidence:closed?'Simulación de cierre':''});
-        }
-    }
-    save();
-}
-
 function master() {
     $('view').innerHTML = `
         <div class="page-heading master-heading"><div>
         <h2>Máster Plan</h2></div><div class="master-tools">
-        ${admin() ? `<button class="tool-button demo-button" onclick="loadExamples()">${uiIcon('flask')} Ejercicios ficticios</button><button class="primary tool-button" onclick="newEvent()">${uiIcon('plus')} Nuevo hallazgo</button>` : ''}</div></div>
+        ${admin() ? `<button class="tool-button" onclick="minuta()">✉ Preparar minuta</button><button class="primary tool-button" onclick="newEvent()">${uiIcon('plus')} Nuevo hallazgo</button>` : ''}</div></div>
         <section class="register">
             <div class="filters">
                 <label class="filter-field search-field"><span>Búsqueda</span><div class="search-shell">${uiIcon('search')}<input id="search" placeholder="Folio, hallazgo o responsable" value="${esc(filters.q || '')}" oninput="filters.q=this.value;rows()"></div></label>
@@ -555,7 +318,7 @@ function capture(eventId, draft = {}) {
         <button type="button" id="moreAction">＋ Agregar otra acción</button>
         ${buttons('Guardar registro')}</form>`, (_, form) => {
         const actions = collect();
-        if (actions.some(a => !a.plan.trim() || a.due < a.start || !db.people.some(p => !p.inactive && p.name === a.person && p.company === a.company && p.area === a.area))) return alert('Revisa las acciones, responsables y fechas.');
+        if (actions.some(a => !a.plan.trim() || a.due < a.start || !db.people.some(p => !p.inactive && p.name === a.person && p.company === a.company && p.area === a.area))) return notify('Revisa las acciones, responsables y fechas.');
         const id = existing ? existing.id : 'HSE-' + String(++db.eseq).padStart(5,'0');
         if (!existing) db.events.push({id, ...headerData()});
         for (const a of actions) db.actions.push({...a, id:'AC-'+String(++db.seq).padStart(5,'0'),event:id,original:a.due,end:'',history:[]});
@@ -579,7 +342,7 @@ function capture(eventId, draft = {}) {
             get('person').innerHTML = '<option value="">Seleccionar</option>' + options(matches.map(p=>p.name),preferred || (matches.length===1?matches[0].name:''));
         }
         get('company').onchange = () => sync(); get('area').onchange = () => sync(); sync(a.person);
-        block.querySelector('.remove').onclick = () => { if ($('actionFields').children.length > 1) block.remove(); else alert('Debe existir al menos una acción.'); };
+        block.querySelector('.remove').onclick = () => { if ($('actionFields').children.length > 1) block.remove(); else notify('Debe existir al menos una acción.'); };
         block.querySelector('.quick').onclick = () => {
             const actions = collect(), header = headerData(), index = [...$('actionFields').children].indexOf(block);
             closeModal();
@@ -630,9 +393,9 @@ function edit(id) {
     const e = ev(a);
     closeModal();
     openModal(`<h2>Editar · ${esc(folio(a))}</h2><form><div class="grid">${sel('company','Compañía',db.companies,a.company)}${sel('area','Área',db.areas,a.area)}${sel('person','Responsable',[a.person],a.person)}${field('start','Fecha inicio',a.start,'date')}${field('due','Fecha compromiso',a.due,'date')}</div>${text('plan','Plan de acción',a.plan)}${text('comments','Comentarios',a.comments,false)}${text('reason','Justificación si cambia el compromiso','',false)}${buttons()}</form>`, d => {
-        if (!d.plan.trim() || d.due < d.start || (a.end && d.start > a.end)) return alert('Revisa las fechas y el plan.');
-        if (d.due !== a.due && !d.reason.trim()) return alert('Justifica el cambio de compromiso.');
-        if (!db.people.some(p=>!p.inactive && p.name===d.person && p.company===d.company && p.area===d.area) && !(d.person===a.person && d.company===a.company && d.area===a.area)) return alert('Selecciona un responsable válido.');
+        if (!d.plan.trim() || d.due < d.start || (a.end && d.start > a.end)) return notify('Revisa las fechas y el plan.');
+        if (d.due !== a.due && !d.reason.trim()) return notify('Justifica el cambio de compromiso.');
+        if (!db.people.some(p=>!p.inactive && p.name===d.person && p.company===d.company && p.area===d.area) && !(d.person===a.person && d.company===a.company && d.area===a.area)) return notify('Selecciona un responsable válido.');
         const fields = [['company','Compañía'],['area','Área'],['person','Responsable'],['start','Fecha inicio'],['due','Fecha compromiso'],['plan','Plan de acción'],['comments','Comentarios']];
         const changes = fields.filter(([k])=>(a[k]||'')!==d[k]).map(([k,label])=>({label,before:a[k],after:d[k]}));
         if (changes.length) recordHistory(a,d.due!==a.due?'Reprogramación y edición':'Actualización',changes,d.reason);
@@ -669,7 +432,7 @@ function finish(id) {
             <div class="close-buttons"><button type="button" onclick="closeModal()">Cancelar</button><button type="submit" class="quick-close-confirm">${uiIcon('closed')} Confirmar cierre</button></div>
         </form>`, d => {
         if (!admin() || a.end) return;
-        if (!d.end || d.end < a.start || d.end > today()) return alert('Fecha de término inválida.');
+        if (!d.end || d.end < a.start || d.end > today()) return notify('Fecha de término inválida.');
         recordHistory(a, 'Cierre validado', [
             {label:'Fecha de término',before:a.end,after:d.end},
             {label:'Evidencia',before:a.evidence,after:d.evidence},
@@ -731,10 +494,10 @@ function catalogForm(key,index=null) {
     const old = index===null?'':db[key][index];
     openModal(`<h2>${index===null?'Agregar':'Editar'} elemento</h2><form>${field('value','Nombre',old)}${key==='processes'?field('prefix','Prefijo único (3 o 4 caracteres)',processPrefix(old)):''}${buttons()}</form>`,d=>{
         const value=d.value.trim();
-        if (!value || db[key].some((x,i)=>i!==index && x.toLowerCase()===value.toLowerCase())) return alert('Nombre vacío o duplicado.');
+        if (!value || db[key].some((x,i)=>i!==index && x.toLowerCase()===value.toLowerCase())) return notify('Nombre vacío o duplicado.');
         if (key === 'processes') {
             const prefix = d.prefix.trim().toUpperCase();
-            if (!/^[A-Z0-9]{3,4}$/.test(prefix) || Object.entries(db.prefixes).some(([name,p]) => name !== old && p === prefix)) return alert('Usa un prefijo único de 3 o 4 letras o números.');
+            if (!/^[A-Z0-9]{3,4}$/.test(prefix) || Object.entries(db.prefixes).some(([name,p]) => name !== old && p === prefix)) return notify('Usa un prefijo único de 3 o 4 letras o números.');
             if (old) delete db.prefixes[old];
             db.prefixes[value] = prefix;
         }
@@ -751,7 +514,7 @@ function catalogForm(key,index=null) {
 function removeCatalog(key,index) {
     if(!admin()) return;
     const value=db[key][index], prop={companies:'company',areas:'area',processes:'process'}[key];
-    if([...db.people,...db.actions,...db.events].some(x=>x[prop]===value)) return alert('Este elemento está en uso. Reasigna sus registros antes de eliminarlo.');
+    if([...db.people,...db.actions,...db.events].some(x=>x[prop]===value)) return notify('Este elemento está en uso. Reasigna sus registros antes de eliminarlo.');
     if(confirm('¿Eliminar '+value+'?')) {db[key].splice(index,1); if(key==='processes') delete db.prefixes[value]; if(filters[prop]===value) delete filters[prop]; save();}
 }
 function deactivatePerson(i) {
@@ -764,8 +527,8 @@ function personForm(index = null, after = null, cancel = null, defaults = {}) {
     const p = old || defaults;
     openModal(`<h2>${old?'Editar':'Nuevo'} responsable</h2><form>${field('name','Nombre completo',old?.name || '')}<div class="grid">${sel('company','Compañía',db.companies,p.company)}${sel('area','Área',db.areas,p.area)}</div>${field('email','Correo (opcional en pruebas)',old?.email || '','email',false)}<p><button class="primary">Guardar responsable</button> <button type="button" id="cancelPerson">Cancelar</button></p></form>`, d => {
         d.name = d.name.trim();
-        if (!d.name || db.people.some((p,i)=>i!==index && p.name.toLowerCase()===d.name.toLowerCase())) return alert('Nombre vacío o duplicado.');
-        if (old) { if (old.name !== d.name && db.actions.some(a=>a.person===old.name)) return alert("No se puede cambiar el nombre de un responsable con historial; desactívalo y crea otro."); Object.assign(old,d); } else { if (!registerPerson(d)) return; }
+        if (!d.name || db.people.some((p,i)=>i!==index && p.name.toLowerCase()===d.name.toLowerCase())) return notify('Nombre vacío o duplicado.');
+        if (old) { if (old.name !== d.name && db.actions.some(a=>a.person===old.name)) return notify("No se puede cambiar el nombre de un responsable con historial; desactívalo y crea otro."); Object.assign(old,d); } else { if (!registerPerson(d)) return; }
         closeModal(); save(); if (after) after(d);
     });
     $('cancelPerson').onclick = () => { closeModal(); if(cancel) cancel(); };
@@ -786,9 +549,9 @@ function registerPerson(d) {
     if (!admin()) return false;
     d.name = d.name.trim();
     d.email = (d.email || '').trim();
-    if (!d.name) { alert('Escribe el nombre del responsable.'); return false; }
+    if (!d.name) { notify('Escribe el nombre del responsable.'); return false; }
     if (db.people.some(p => p.name.toLowerCase() === d.name.toLowerCase())) {
-        alert('El responsable ya existe en el catálogo.');
+        notify('El responsable ya existe en el catálogo.');
         return false;
     }
     db.people.push(d);
@@ -817,5 +580,9 @@ function deleteEvent(id) {
     closeModal();
     save();
 }
+
+
+function notify(message){const host=$('modal').open?$('modal'):document.body;let box=host.querySelector('.hse-notice');if(!box){box=document.createElement('div');box.className='hse-notice';box.setAttribute('role','alert');host.prepend(box);}box.replaceChildren();const text=document.createElement('span');text.textContent=String(message);const close=document.createElement('button');close.type='button';close.textContent='Cerrar';close.onclick=()=>box.remove();box.append(text,close);}
+function minuta(){if(!admin())return;const people=db.people.filter(p=>!p.inactive);const emails=[...new Set(people.map(p=>String(p.email||'').trim()).filter(e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];const missing=people.filter(p=>!emails.includes(String(p.email||'').trim())).map(p=>p.name);const actions=db.actions.filter(a=>!a.end);const body=['Máster Plan HS&E — Minuta '+today(),'','Acciones abiertas: '+actions.length,...actions.map(a=>`${folio(a)} | ${a.person} | ${a.plan} | Compromiso: ${a.due} | ${status(a)}`),'','Favor de revisar los compromisos y actualizar avances.'].join('\n');openModal(`<h2>Minuta de seguimiento</h2><form><p>Destinatarios: responsables activos con correo registrado.</p>${missing.length?`<p>Sin correo válido: ${esc(missing.join(', '))}. Actualiza el catálogo antes de enviar.</p>`:''}${text('to','Destinatarios',emails.join('; '),true)}${field('subject','Asunto','Máster Plan HS&E | Minuta '+today())}${text('body','Contenido',body)}<button type="button" onclick="navigator.clipboard.writeText(this.form.body.value).then(()=>notify('Minuta copiada.')).catch(()=>notify('No se pudo copiar; selecciona el texto manualmente.'))">Copiar minuta</button>${buttons('Abrir correo')}</form>`,d=>{if(missing.length)return notify('Registra los correos faltantes en Responsables antes de enviar la minuta.');const uri='mailto:'+d.to.split(/[;,]/).map(x=>encodeURIComponent(x.trim())).join(',')+'?subject='+encodeURIComponent(d.subject)+'&body='+encodeURIComponent(d.body);if(uri.length>1800){notify('La minuta es extensa. Copia el contenido y pégalo en Outlook; el correo se abrirá con destinatarios y asunto.');location.href=uri.split('&body=')[0];}else location.href=uri;});}
 
 start().catch(fatal);

@@ -41,13 +41,13 @@ function statusControl(a) {
     return `<select class="status-select pill ${color}" aria-label="Validar estatus ${esc(folio(a))}" onchange="changeValidation('${a.id}',this.value);this.selectedIndex=0"><option value="" selected>${label}</option><option value="pending">Pendiente</option><option value="partial">Cierre parcial</option><option value="closed">Cierre</option></select>`;
 }
 
-function changeValidation(id, value) {
+async function changeValidation(id, value) {
     if (!admin() || !value) return;
     const a = db.actions.find(x => x.id === id);
     if (!a) return;
     if (value === 'closed' && !a.end) return finish(id);
     if (value === 'closed') return;
-    if (a.end && !confirm('¿Reabrir esta acción cerrada?')) return;
+    if (a.end && !await confirmHse('¿Reabrir esta acción cerrada?')) return;
     closeModal();
     openModal(`<h2>${value === 'partial' ? 'Validar cierre parcial' : 'Confirmar pendiente'}</h2><form><p>${esc(a.plan)}</p>${value === 'partial' ? '<p>Confirma que revisaste y aprobaste la evidencia parcial disponible en la carpeta compartida.</p>' : '<p>La acción seguirá abierta y conservará su fecha compromiso.</p>'}${text('reason',value === 'partial' ? 'Avance y trabajo pendiente' : 'Motivo o comentario', '', value === 'partial' || !!a.end)}${field('evidence','Referencia de evidencia','', 'text',false)}${buttons('Confirmar')}</form>`, d => {
         if ((value === 'partial' || a.end) && !d.reason.trim()) return notify('Indica el motivo o avance.');
@@ -92,13 +92,13 @@ const sb=supabase.createClient('https://ockhsmzzokndlxgxkmab.supabase.co','sb_pu
 let currentUserId=null;
 function currentUser(){return db.users?.find(u=>u.id===currentUserId)||{inactive:true,role:'Visualizador'};}
 function canManageUser(u){return admin()&&u&&u.id!==currentUserId&&u.role!=='Administrador'&&(isOwner()||u.role==='Visualizador');}
-function password(){const words=["Agua","Aire","Alba","Alce","Alma","Alto","Arco","Arena","Arte","Atlas","Avena","Azul","Balsa","Barco","Base","Bisonte","Boca","Bosque","Brisa","Brote","Bruno","Burro","Cable","Cacao","Caja","Calma","Campo","Canal","Canto","Capa","Carpa","Carta","Casa","Cedro","Cebra","Cerro","Cielo","Cisne","Claro","Cobre","Coco","Colina","Coral","Corcho","Costa","Crema","Cueva","Dado","Dalia","Delta","Duna","Eco","Eje","Faro","Fauna","Feria","Ficha","Finca","Flora","Foca","Fresa","Fruta","Fuego","Gafas","Gallo","Gato","Gema","Globo","Golfo","Gota","Grano","Grillo","Hada","Heno","Hielo","Higo","Hoja","Horno","Hotel","Humo","Isla","Jade","Jarra","Joya","Jugo","Lago","Lana","Lata","Laurel","Lazo","Leche","Lente","Lima","Lince","Lirio","Lobo","Loma","Loro","Loto","Luna","Madera","Mago","Maiz","Malla","Mango","Mapa","Marca","Marea","Marte","Mate","Menta","Mesa","Metro","Miel","Mirlo","Mora","Motor","Muelle","Muro","Nacar","Nardo","Nata","Nave","Nido","Nieve","Nopal","Norte","Nube","Oasis","Ocre","Olivo","Onda","Onza","Orbe","Oro","Oso","Ostra","Otoño","Pala","Palma","Panda","Papel","Parque","Pasta","Pato","Pausa","Pera","Perla","Piano","Pico","Piedra","Pino","Pista","Plata","Playa","Pluma","Polo","Pomelo","Prado","Prisma","Pulpo","Puma","Punto","Queso","Radio","Rama","Rana","Rayo","Red","Reno","Rima","Rio","Risa","Roca","Rosa","Rubi","Rueda","Ruta","Sable","Saco","Sal","Salsa","Salto","Sauce","Sello","Selva","Senda","Seda","Sierra","Silo","Sirena","Sobre","Sol","Sombra","Sopa","Sur","Tabla","Tallo","Tango","Taza","Tecla","Tela","Tema","Templo","Tigre","Tinta","Tiza","Torre","Trigo","Trono","Trueno","Tubo","Tulipan","Tuna","Uva","Valle","Vapor","Vela","Verde","Viento","Vino","Viola","Vista","Yate","Yema","Yoga","Zafiro","Zorro"];const pick=n=>{const a=new Uint32Array(1),limit=4294967296-(4294967296%n);do{crypto.getRandomValues(a);}while(a[0]>=limit);return a[0]%n;};let result;do{result=words[pick(words.length)]+"!"+words[pick(words.length)]+Array.from({length:5},()=>"23456789"[pick(8)]).join("");}while(result.length<12);return result;}
+function generateHsePassword(){const words=["Agua","Aire","Alba","Alce","Alma","Alto","Arco","Arena","Arte","Atlas","Avena","Azul","Balsa","Barco","Base","Bisonte","Boca","Bosque","Brisa","Brote","Bruno","Burro","Cable","Cacao","Caja","Calma","Campo","Canal","Canto","Capa","Carpa","Carta","Casa","Cedro","Cebra","Cerro","Cielo","Cisne","Claro","Cobre","Coco","Colina","Coral","Corcho","Costa","Crema","Cueva","Dado","Dalia","Delta","Duna","Eco","Eje","Faro","Fauna","Feria","Ficha","Finca","Flora","Foca","Fresa","Fruta","Fuego","Gafas","Gallo","Gato","Gema","Globo","Golfo","Gota","Grano","Grillo","Hada","Heno","Hielo","Higo","Hoja","Horno","Hotel","Humo","Isla","Jade","Jarra","Joya","Jugo","Lago","Lana","Lata","Laurel","Lazo","Leche","Lente","Lima","Lince","Lirio","Lobo","Loma","Loro","Loto","Luna","Madera","Mago","Maiz","Malla","Mango","Mapa","Marca","Marea","Marte","Mate","Menta","Mesa","Metro","Miel","Mirlo","Mora","Motor","Muelle","Muro","Nacar","Nardo","Nata","Nave","Nido","Nieve","Nopal","Norte","Nube","Oasis","Ocre","Olivo","Onda","Onza","Orbe","Oro","Oso","Ostra","Otoño","Pala","Palma","Panda","Papel","Parque","Pasta","Pato","Pausa","Pera","Perla","Piano","Pico","Piedra","Pino","Pista","Plata","Playa","Pluma","Polo","Pomelo","Prado","Prisma","Pulpo","Puma","Punto","Queso","Radio","Rama","Rana","Rayo","Red","Reno","Rima","Rio","Risa","Roca","Rosa","Rubi","Rueda","Ruta","Sable","Saco","Sal","Salsa","Salto","Sauce","Sello","Selva","Senda","Seda","Sierra","Silo","Sirena","Sobre","Sol","Sombra","Sopa","Sur","Tabla","Tallo","Tango","Taza","Tecla","Tela","Tema","Templo","Tigre","Tinta","Tiza","Torre","Trigo","Trono","Trueno","Tubo","Tulipan","Tuna","Uva","Valle","Vapor","Vela","Verde","Viento","Vino","Viola","Vista","Yate","Yema","Yoga","Zafiro","Zorro"];const pick=n=>{const a=new Uint32Array(1),limit=4294967296-(4294967296%n);do{crypto.getRandomValues(a);}while(a[0]>=limit);return a[0]%n;};let result;do{result=words[pick(words.length)]+"!"+words[pick(words.length)]+Array.from({length:5},()=>"23456789"[pick(8)]).join("");}while(result.length<12);return result;}
 function generic(n){return n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'.').replace(/^\.|\.$/g,'')+'@masterplan-hse.example';}
 async function manage(body){const {data,error}=await sb.functions.invoke('hse-users',{body});if(error||data?.error){let detail=data?.error; if(!detail&&error?.context instanceof Response){try{detail=(await error.context.json()).error}catch{}} throw new Error(detail||error?.message||'La función no devolvió un resultado válido');}return data;}
 async function refreshUsers(){const {data,error}=await sb.from('hse_profiles').select('*');if(error)throw error;db.users=data.map(u=>({...u,initials:u.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),lastAccess:u.last_access}));}
 function credentials(name,email,pw){const value=`Máster Plan HS&E\nUsuario: ${name}\nCorreo: ${email}\nContraseña: ${pw}`;openModal(`<h2>Credenciales</h2><form><textarea readonly rows="5">${esc(value)}</textarea><button type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.value).catch(()=>notify('Selecciona y copia el texto manualmente'))">Copiar credenciales</button>${buttons('Cerrar')}</form>`,()=>closeModal());}
-function userForm(id=null){const u=db.users.find(x=>x.id===id);if(!admin()||(id&&!canManageUser(u)))return;const roles=isOwner()?['Visualizador','Gestor HSE']:['Visualizador'];openModal(`<h2>${u?'Editar usuario':'Nuevo usuario'}</h2><form>${field('name','Nombre',u?.name||'')}${field('email','Correo de acceso',u?.email||'','email')}${!u?'<button type="button" onclick="this.form.email.value=generic(this.form.name.value)">Generar correo</button>':''}${field('notification_email','Correo real de notificaciones',u?.notification_email||'','email',false)}${sel('role','Rol',roles,u?.role||'Visualizador')}${field('password',u?'Nueva contraseña (opcional)':'Contraseña',u?'':password(),'text',!u)}<button type="button" onclick="this.form.password.value=password()">Generar contraseña</button>${buttons()}</form>`,async(d,f)=>{if(f.dataset.busy)return;if(d.password&&d.password.length<12)return notify('La contraseña debe tener al menos 12 caracteres. Usa Generar contraseña o escribe una más larga.');f.dataset.busy='1';try{await manage({...d,id,action:u?'edit':'create'});await refreshUsers();closeModal();render();if(d.password)credentials(d.name,d.email,d.password);}catch(e){notify('No se pudo '+(u?'actualizar':'crear')+' la cuenta de '+d.name+': '+e.message);}finally{delete f.dataset.busy;}});}
-async function toggleUser(id){const u=db.users.find(x=>x.id===id);if(!canManageUser(u)||!confirm('¿Cambiar acceso de '+u.name+'?'))return;try{await manage({action:'toggle',id,inactive:!u.inactive});await refreshUsers();render();}catch(e){notify(e.message);}}
+function userForm(id=null){const u=db.users.find(x=>x.id===id);if(!admin()||(id&&!canManageUser(u)))return;const roles=isOwner()?['Visualizador','Gestor HSE']:['Visualizador'];openModal(`<h2>${u?'Editar usuario':'Nuevo usuario'}</h2><form>${field('name','Nombre',u?.name||'')}${field('email','Correo de acceso',u?.email||'','email')}${!u?'<button type="button" onclick="this.form.email.value=generic(this.form.name.value)">Generar correo</button>':''}${field('notification_email','Correo real de notificaciones',u?.notification_email||'','email',false)}${sel('role','Rol',roles,u?.role||'Visualizador')}${field('password',u?'Nueva contraseña (opcional)':'Contraseña',u?'':generateHsePassword(),'text',!u)}<button type="button" onclick="this.form.elements.namedItem('password').value=generateHsePassword()">Generar contraseña</button>${buttons()}</form>`,async(d,f)=>{if(f.dataset.busy)return;if(d.password&&d.password.length<12)return notify('La contraseña debe tener al menos 12 caracteres. Usa Generar contraseña o escribe una más larga.');f.dataset.busy='1';try{await manage({...d,id,action:u?'edit':'create'});await refreshUsers();closeModal();render();if(d.password)credentials(d.name,d.email,d.password);}catch(e){notify('No se pudo '+(u?'actualizar':'crear')+' la cuenta de '+d.name+': '+e.message);}finally{delete f.dataset.busy;}});}
+async function toggleUser(id){const u=db.users.find(x=>x.id===id);if(!canManageUser(u)||!await confirmHse('¿Cambiar acceso de '+u.name+'?'))return;try{await manage({action:'toggle',id,inactive:!u.inactive});await refreshUsers();render();}catch(e){notify(e.message);}}
 async function loadState(){const {data,error}=await sb.from('hse_state').select('*').eq('id',1).single();if(error)throw error;db={...structuredClone(seed),...data.payload};revision=data.revision;await refreshUsers();}
 async function start(){document.body.classList.remove('login-screen');const {data:{session}}=await sb.auth.getSession();if(!session)return login();currentUserId=session.user.id;await refreshUsers();const u=currentUser();if(u.inactive){await sb.auth.signOut();return login();}await loadState();await sb.rpc('hse_touch');$('account-name').textContent=u.name;$('account-avatar').textContent=u.initials;$('account-role').textContent=u.role.replace('HSE','HS&E');document.querySelector('.workspace').hidden=false;document.querySelector('.global-hero').hidden=false;render();}
 function login(){document.body.classList.add('login-screen');document.querySelector('.workspace').hidden=true;document.querySelector('.global-hero').hidden=true;const m=$('modal');m.innerHTML=`<div class="login-brand">HS&E</div><p class="login-kicker">SEGURIDAD · SALUD · MEDIO AMBIENTE</p><h2>Máster Plan HS&E</h2><p class="login-sub">Control de compromisos y seguimiento de acciones</p><form>${field('email','Correo de acceso','','email')}${field('password','Contraseña','','password')}<button class="primary">Ingresar</button></form>`;if(!m.open)m.showModal();m.oncancel=e=>e.preventDefault();m.querySelector('form').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const {error}=await sb.auth.signInWithPassword(d);if(error)return notify('No se pudo iniciar sesión: '+error.message);m.close();start().catch(fatal);};}
@@ -511,14 +511,14 @@ function catalogForm(key,index=null) {
         closeModal();save();
     });
 }
-function removeCatalog(key,index) {
+async function removeCatalog(key,index) {
     if(!admin()) return;
     const value=db[key][index], prop={companies:'company',areas:'area',processes:'process'}[key];
     if([...db.people,...db.actions,...db.events].some(x=>x[prop]===value)) return notify('Este elemento está en uso. Reasigna sus registros antes de eliminarlo.');
-    if(confirm('¿Eliminar '+value+'?')) {db[key].splice(index,1); if(key==='processes') delete db.prefixes[value]; if(filters[prop]===value) delete filters[prop]; save();}
+    if(await confirmHse('¿Eliminar '+value+'?')) {db[key].splice(index,1); if(key==='processes') delete db.prefixes[value]; if(filters[prop]===value) delete filters[prop]; save();}
 }
-function deactivatePerson(i) {
-    if(admin() && confirm('¿Desactivar responsable?')) {db.people[i].inactive=true;save();}
+async function deactivatePerson(i) {
+    if(admin() && await confirmHse('¿Desactivar responsable?')) {db.people[i].inactive=true;save();}
 }
 
 function personForm(index = null, after = null, cancel = null, defaults = {}) {
@@ -534,11 +534,11 @@ function personForm(index = null, after = null, cancel = null, defaults = {}) {
     $('cancelPerson').onclick = () => { closeModal(); if(cancel) cancel(); };
 }
 
-function removePerson(i) {
+async function removePerson(i) {
     if (!admin()) return;
     const p = db.people[i];
     const pending = db.actions.filter(a=>a.person===p.name && !a.end).length;
-    if (!confirm(`¿Eliminar definitivamente a ${p.name}? Su nombre se conservará en las acciones existentes.${pending ? ` Tiene ${pending} acciones pendientes; revisa su asignación.` : ''}`)) return;
+    if (!await confirmHse(`¿Eliminar definitivamente a ${p.name}? Su nombre se conservará en las acciones existentes.${pending ? ` Tiene ${pending} acciones pendientes; revisa su asignación.` : ''}`)) return;
     db.people.splice(i,1);
     save();
 }
@@ -560,8 +560,8 @@ function registerPerson(d) {
 
 function exportCSV() { let data = [['ID', 'Compañía', 'Proceso', 'Descripción', 'Criticidad', 'Plan de Acción', 'Área', 'Responsable', 'Fecha Inicio', 'Fecha Compromiso', 'Fecha Término', 'Estatus', 'Comentarios', 'ID Hallazgo', 'Compromiso original','Validación de evidencia'], ...orderedActions(filtered()).map(a => [folio(a), a.company, ev(a).process, ev(a).description, ev(a).critical, a.plan, a.area, a.person, a.start, a.due, a.end, status(a), a.comments, a.event, a.original, a.validation || (a.end ? 'Cierre histórico' : 'Pendiente')])]; let csv = data.map(r => r.map(v => '"' + String(v ?? '').replace(/^[=+@-]/, "'$&").replace(/"/g, '""') + '"').join(',')).join('\r\n'); let url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })), link = document.createElement('a'); link.href = url; link.download = 'Master-Plan-HSE.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 
-function deleteAction(id) {
-    if (!admin() || !confirm('¿Eliminar definitivamente esta acción?')) return;
+async function deleteAction(id) {
+    if (!admin() || !await confirmHse('¿Eliminar definitivamente esta acción?')) return;
     const eventId = db.actions.find(action => action.id === id)?.event;
     db.actions = db.actions.filter(action => action.id !== id);
     if (!db.actions.some(action => action.event === eventId)) {
@@ -571,10 +571,10 @@ function deleteAction(id) {
     save();
 }
 
-function deleteEvent(id) {
+async function deleteEvent(id) {
     if (!admin()) return;
     const count = db.actions.filter(action => action.event === id).length;
-    if (!confirm(`¿Eliminar definitivamente el hallazgo y sus ${count} acciones?`)) return;
+    if (!await confirmHse(`¿Eliminar definitivamente el hallazgo y sus ${count} acciones?`)) return;
     db.actions = db.actions.filter(action => action.event !== id);
     db.events = db.events.filter(event => event.id !== id);
     closeModal();
@@ -582,7 +582,9 @@ function deleteEvent(id) {
 }
 
 
-function notify(message){const host=$('modal').open?$('modal'):document.body;let box=host.querySelector('.hse-notice');if(!box){box=document.createElement('div');box.className='hse-notice';box.setAttribute('role','alert');host.prepend(box);}box.replaceChildren();const text=document.createElement('span');text.textContent=String(message);const close=document.createElement('button');close.type='button';close.textContent='Cerrar';close.onclick=()=>box.remove();box.append(text,close);}
+function notify(message){const host=$('modal').open?$('modal'):document.body;let box=host.querySelector('.hse-notice');if(!box){box=document.createElement('div');box.className='hse-notice';box.setAttribute('role','alert');host.prepend(box);}box.replaceChildren();const text=document.createElement('span');text.textContent=String(message);const close=document.createElement('button');close.type='button';close.textContent='Entendido';close.onclick=()=>box.remove();box.append(text,close);}
 function minuta(){if(!admin())return;const people=db.people.filter(p=>!p.inactive);const emails=[...new Set(people.map(p=>String(p.email||'').trim()).filter(e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];const missing=people.filter(p=>!emails.includes(String(p.email||'').trim())).map(p=>p.name);const actions=db.actions.filter(a=>!a.end);const body=['Máster Plan HS&E — Minuta '+today(),'','Acciones abiertas: '+actions.length,...actions.map(a=>`${folio(a)} | ${a.person} | ${a.plan} | Compromiso: ${a.due} | ${status(a)}`),'','Favor de revisar los compromisos y actualizar avances.'].join('\n');openModal(`<h2>Minuta de seguimiento</h2><form><p>Destinatarios: responsables activos con correo registrado.</p>${missing.length?`<p>Sin correo válido: ${esc(missing.join(', '))}. Actualiza el catálogo antes de enviar.</p>`:''}${text('to','Destinatarios',emails.join('; '),true)}${field('subject','Asunto','Máster Plan HS&E | Minuta '+today())}${text('body','Contenido',body)}<button type="button" onclick="navigator.clipboard.writeText(this.form.body.value).then(()=>notify('Minuta copiada.')).catch(()=>notify('No se pudo copiar; selecciona el texto manualmente.'))">Copiar minuta</button>${buttons('Abrir correo')}</form>`,d=>{if(missing.length)return notify('Registra los correos faltantes en Responsables antes de enviar la minuta.');const uri='mailto:'+d.to.split(/[;,]/).map(x=>encodeURIComponent(x.trim())).join(',')+'?subject='+encodeURIComponent(d.subject)+'&body='+encodeURIComponent(d.body);if(uri.length>1800){notify('La minuta es extensa. Copia el contenido y pégalo en Outlook; el correo se abrirá con destinatarios y asunto.');location.href=uri.split('&body=')[0];}else location.href=uri;});}
 
 start().catch(fatal);
+
+function confirmHse(message){return new Promise(resolve=>{const d=document.createElement('dialog');d.className='hse-confirm';d.innerHTML='<div class="confirm-mark" aria-hidden="true">!</div><h2>Confirmar operación</h2><p></p><div class="confirm-actions"><button type="button" data-cancel>Cancelar</button><button type="button" class="primary" data-ok>Confirmar</button></div>';d.querySelector('p').textContent=message;document.body.append(d);let settled=false;const finish=value=>{if(settled)return;settled=true;d.close();d.remove();resolve(value)};d.querySelector('[data-cancel]').onclick=()=>finish(false);d.querySelector('[data-ok]').onclick=()=>finish(true);d.oncancel=e=>{e.preventDefault();finish(false)};d.showModal();d.querySelector('[data-cancel]').focus();});}

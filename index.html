@@ -1,52 +1,99 @@
 <!doctype html>
 <html lang="es">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Máster Plan HS&amp;E</title>
-    <link rel="stylesheet" href="styles.css">
-</head>
-<body>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
     <header class="global-hero" hidden>
-        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3 27 7v9c0 6-5 10-11 13C10 26 5 22 5 16V7z"/><path d="m10 16 4 4 8-9"/></svg></div>
-        <div class="brand-title">
-            <h1>Máster Plan HS&amp;E</h1>
-        </div>
-        <div class="global-navigation">
-            <nav id="nav" aria-label="Navegación principal"></nav>
-        </div>
-        <div class="global-meta">
-            <small id="global-cut"></small>
-            <details class="account-menu">
-                <summary>
-                    <span class="account-avatar" id="account-avatar">FM</span>
-                    <span class="account-identity">
-                        <strong id="account-name">Félix Montoya</strong>
-                        <small id="account-role">Administrador</small>
-                    </span>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                </summary>
-                <div class="account-panel">
-                    <button onclick="logout()">Cerrar sesión</button></div>
-            </details>
-            <select id="role" hidden aria-label="Rol de prueba">
-                <option>Administrador</option>
-                <option>Gestor HSE</option>
-                <option>Visualizador</option>
-            </select>
-        </div>
+      <div class="brand-mark" aria-hidden="true">
+        <svg
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M16 3 27 7v9c0 6-5 10-11 13C10 26 5 22 5 16V7z" />
+          <path d="m10 16 4 4 8-9" />
+        </svg>
+      </div>
+      <div class="brand-title">
+        <h1>Máster Plan HS&amp;E</h1>
+      </div>
+      <div class="global-navigation">
+        <nav id="nav" aria-label="Navegación principal"></nav>
+      </div>
+      <div class="global-meta">
+        <small id="global-cut"></small>
+        <details id="communications" hidden>
+          <summary aria-label="Alertas y minutas" title="Alertas y minutas">
+            <svg
+              viewBox="0 0 24 24"
+              width="21"
+              height="21"
+              stroke="currentColor"
+              stroke-width="1.8"
+              fill="none"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20q2 3 4 0"
+              /></svg
+            ><b id="pendingCount"></b>
+          </summary>
+          <div class="account-panel">
+            <strong>Seguimiento</strong
+            ><button onclick="dueMail()">Alertas de vencimiento</button
+            ><button id="minutes" onclick="minuta()">
+              Minutas y resúmenes
+            </button>
+          </div>
+        </details>
+        <details class="account-menu">
+          <summary>
+            <span class="account-avatar" id="account-avatar">FM</span>
+            <span class="account-identity">
+              <strong id="account-name">Félix Montoya</strong>
+              <small id="account-role">Administrador</small>
+            </span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <div class="account-panel">
+            <div id="practiceBar"></div>
+            <button onclick="logout()">Cerrar sesión</button>
+          </div>
+        </details>
+      </div>
     </header>
     <div class="workspace" hidden>
-        <main>
-            <div id="view"></div>
-        </main>
+      <main>
+        <div id="view"></div>
+      </main>
     </div>
     <footer class="site-footer">
-        <span class="footer-product">Máster Plan <span> / </span> HS&amp;E</span>
-        <span class="footer-credit"><span class="credit-mark" aria-hidden="true">FM</span><span><small>Diseño y desarrollo</small><strong>Félix Montoya</strong></span></span>
+      <span class="footer-product">Máster Plan <span> / </span> HS&amp;E</span>
+      <span class="footer-credit"
+        ><span class="credit-mark" aria-hidden="true">FM</span
+        ><span
+          ><small>Diseño y desarrollo</small
+          ><strong>Félix Montoya</strong></span
+        ></span
+      >
     </footer>
     <dialog id="modal"></dialog>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="xlsx.full.min.js"></script>
+    <script src="historico.js"></script>
+    <script src="reportes.js"></script>
+    <script src="plan.js"></script>
+    <script src="seguimiento.js"></script>
     <script src="app.js"></script>
-</body>
+  </body>
 </html>
